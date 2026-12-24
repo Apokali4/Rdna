@@ -20,7 +20,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Extract patched source archive
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'vodka-rdna-pre3-wide-tiles-patched-source.zip'
+          if (-not (Test-Path -LiteralPath $archive)) { throw "Source archive not found: $archive" }
+          $destination = Join-Path $env:RUNNER_TEMP 'vodka-source'
+          if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Recurse -Force }
+          Expand-Archive -LiteralPath $archive -DestinationPath $destination
+          $source = Join-Path $destination 'vodka-rdna'
+          foreach ($required in 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'apps/larp/Cargo.toml') {
+            if (-not (Test-Path -LiteralPath (Join-Path $source $required))) { throw "Extracted source is incomplete: $required" }
+          }
+          "VODKA_SOURCE_DIR=$source" >> $env:GITHUB_ENV
+
       - name: Install pinned Rust toolchain
+        working-directory: ${{ env.VODKA_SOURCE_DIR }}
         run: rustup toolchain install
 
       - name: Locate DirectX Shader Compiler
@@ -34,12 +49,13 @@ jobs:
           "DXC=$dxc" >> $env:GITHUB_ENV
 
       - name: Build VODKA
+        working-directory: ${{ env.VODKA_SOURCE_DIR }}
         run: cargo build --release --locked -p larp --target x86_64-pc-windows-msvc
 
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
           name: vodka-rdna-windows-x64
-          path: target/x86_64-pc-windows-msvc/release/vodka.exe
+          path: ${{ env.VODKA_SOURCE_DIR }}/target/x86_64-pc-windows-msvc/release/vodka.exe
           if-no-files-found: error
           retention-days: 14
