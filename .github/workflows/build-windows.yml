@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-build-\${{ github.ref }}
+  group: windows-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,13 +35,13 @@ jobs:
           "VODKA_SOURCE_DIR=$source" >> $env:GITHUB_ENV
 
       - name: Install pinned Rust toolchain
-        working-directory: \${{ env.VODKA_SOURCE_DIR }}
+        working-directory: ${{ env.VODKA_SOURCE_DIR }}
         run: rustup toolchain install
 
       - name: Locate DirectX Shader Compiler
         shell: pwsh
         run: |
-          $kits = Join-Path \${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
           $dxc = Get-ChildItem $kits -Directory |
             Where-Object { $_.Name -match '^\d+\.\d+(\.\d+){1,2}$' } |
             Sort-Object { [version]$_.Name } -Descending |
@@ -52,13 +52,13 @@ jobs:
           "DXC=$dxc" >> $env:GITHUB_ENV
 
       - name: Build VODKA
-        working-directory: \${{ env.VODKA_SOURCE_DIR }}
+        working-directory: ${{ env.VODKA_SOURCE_DIR }}
         run: cargo build --release --locked -p larp --target x86_64-pc-windows-msvc
 
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
           name: vodka-rdna-windows-x64
-          path: \${{ env.VODKA_SOURCE_DIR }}/target/x86_64-pc-windows-msvc/release/vodka.exe
+          path: ${{ env.VODKA_SOURCE_DIR }}/target/x86_64-pc-windows-msvc/release/vodka.exe
           if-no-files-found: error
           retention-days: 14
